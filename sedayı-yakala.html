@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Seda'yı Yakala</title>
+  <style>
+    body {
+      margin: 0;
+      background: linear-gradient(135deg, #ffdd70, #a54cff);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      color: white;
+    }
+    canvas {
+      background: transparent;
+      display: block;
+    }
+    #score {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 24px;
+      font-weight: bold;
+      display: none;
+    }
+    #gameOver, #startScreen {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 40px;
+      text-align: center;
+    }
+    #gameOver { display: none; }
+    #restartBtn, #startBtn {
+      margin-top: 20px;
+      padding: 10px 20px;
+      border: none;
+      background: black;
+      color: white;
+      font-size: 18px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #startScreen img {
+      max-width: 200px;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">0</div>
+
+  <div id="startScreen">
+    <img src="https://i.imgur.com/Px0MK95.png" alt="Seda">
+    <h1>Seda'yı Yakala</h1>
+    <button id="startBtn">Oyuna Başla</button>
+  </div>
+
+  <div id="gameOver">
+    <div>Seda'yı Kaybettin Püü!!!</div>
+    <button id="restartBtn">Tekrar Oyna</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 🎊 Konfeti kütüphanesi -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const PADDLE_W = 120;
+    const PADDLE_H = 20;
+    const BALL_SIZE = 30;
+
+    const GRAVITY = 0.25;
+    const BOUNCE_FACTOR = 1.0;
+    const HORIZONTAL_FACTOR = 10;
+
+    let paddle = {
+      x: canvas.width / 2 - PADDLE_W / 2,
+      y: canvas.height - 60,
+      width: PADDLE_W,
+      height: PADDLE_H
+    };
+
+    let ball = {
+      x: canvas.width / 2,
+      y: 100,
+      dx: 1.5,
+      dy: 1.5
+    };
+
+    let score = 0;
+    let isGameOver = false;
+    let isGameStarted = false;
+
+    const scoreDisplay = document.getElementById("score");
+    const startScreen = document.getElementById("startScreen");
+    const startBtn = document.getElementById("startBtn");
+    const gameOverScreen = document.getElementById("gameOver");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // Sesler
+    const gameMusic = new Audio("https://files.catbox.moe/q9s3sc.mp3");
+    gameMusic.loop = true;
+    gameMusic.volume = 0.4;
+
+    const loseSound = new Audio("https://files.catbox.moe/u182p8.mp3");
+
+    // Kontroller
+    document.addEventListener("mousemove", (e) => {
+      paddle.x = e.clientX - paddle.width / 2;
+    });
+    document.addEventListener("touchmove", (e) => {
+      paddle.x = e.touches[0].clientX - paddle.width / 2;
+    });
+
+    function drawPaddle() {
+      ctx.fillStyle = "black";
+      ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
+    }
+
+    const ballImg = new Image();
+    ballImg.src = "https://i.imgur.com/Px0MK95.png";
+
+    function drawBall() {
+      if (ballImg.complete) {
+        ctx.drawImage(
+          ballImg,
+          ball.x - BALL_SIZE / 2,
+          ball.y - BALL_SIZE / 2,
+          BALL_SIZE,
+          BALL_SIZE
+        );
+      }
+    }
+
+    function update() {
+      if (!isGameStarted || isGameOver) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ball.dy += GRAVITY;
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      // Sağ-sol
+      if (ball.x <= 0 || ball.x + BALL_SIZE >= canvas.width) {
+        ball.dx *= -1;
+      }
+      // Üst
+      if (ball.y <= 0) {
+        ball.dy *= -1;
+      }
+
+      // Paddle çarpışma
+      if (
+        ball.x + BALL_SIZE > paddle.x &&
+        ball.x < paddle.x + paddle.width &&
+        ball.y + BALL_SIZE >= paddle.y &&
+        ball.y + BALL_SIZE <= paddle.y + paddle.height + 10
+      ) {
+        ball.dy = -Math.abs(ball.dy) * BOUNCE_FACTOR;
+        let hitPos = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+        ball.dx = hitPos * HORIZONTAL_FACTOR;
+        ball.y = paddle.y - BALL_SIZE;
+        score++;
+        scoreDisplay.textContent = score;
+      }
+
+      if (ball.y > canvas.height) {
+        isGameOver = true;
+        gameOverScreen.style.display = "block";
+        gameMusic.pause();
+        loseSound.play();
+
+        // 🎊 Konfeti patlat
+        confetti({
+          particleCount: 150,
+          spread: 100,
+          origin: { y: 0.6 }
+        });
+      }
+
+      drawPaddle();
+      drawBall();
+
+      requestAnimationFrame(update);
+    }
+
+    // Başlat butonu
+    startBtn.addEventListener("click", () => {
+      isGameStarted = true;
+      score = 0;
+      scoreDisplay.textContent = score;
+      scoreDisplay.style.display = "block";
+      startScreen.style.display = "none";
+      gameMusic.currentTime = 0;
+      gameMusic.play();
+      update();
+    });
+
+    // Restart
+    restartBtn.addEventListener("click", () => {
+      score = 0;
+      scoreDisplay.textContent = score;
+      ball.x = canvas.width / 2;
+      ball.y = 100;
+      ball.dx = 1.5;
+      ball.dy = 1.5;
+      isGameOver = false;
+      gameOverScreen.style.display = "none";
+      gameMusic.currentTime = 0;
+      gameMusic.play();
+      update();
+    });
+  </script>
+</body>
+</html>
